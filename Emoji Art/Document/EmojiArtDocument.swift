@@ -85,6 +85,7 @@ class EmojiArtDocument: ObservableObject {
     }
 }
 
+//MARK: - Extensions
 extension EmojiArt.Emoji {
     var font: Font {
         Font.system(size: CGFloat(size))

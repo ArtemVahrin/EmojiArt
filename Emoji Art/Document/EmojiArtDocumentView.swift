@@ -43,6 +43,8 @@ struct EmojiArtDocumentView: View {
     
     @ViewBuilder
     private func documentContents(in geometry: GeometryProxy) -> some View {
+        
+        
         AsyncImage(url: document.background)
             .position(Emoji.Position.zero.in(geometry))
             .onTapGesture {
@@ -52,19 +54,24 @@ struct EmojiArtDocumentView: View {
             }
         
         ForEach(document.emojis) { emoji in
-                Text(emoji.string)
-                    .font(emoji.font)
-                    .border(emoji.isChosen ? .black : .clear)
-                    .position(positionForEmoji(emoji, in: geometry))
-                    .onTapGesture {
-                        withAnimation {
-                            document.changeChosenState(emoji.id)
-                        }
-                    }
+                emojiView(emoji, in: geometry)
                     .gesture(emoji.isChosen ? selectedEmojiPanGesture.simultaneously(with: selectedEmojiPinchGesture) : nil)
 
         }
+    }
     
+    private func emojiView(_ emoji: Emoji, in geometry: GeometryProxy) -> some View {
+        let fontSize = CGFloat(emoji.size) * zoom * (emoji.isChosen ? selectedEmojisGestureZoom : 1)
+        
+        return Text(emoji.string)
+            .font(.system(size: fontSize))
+            .border(emoji.isChosen ? .black : .clear)
+            .position(positionForEmoji(emoji, in: geometry))
+            .onTapGesture {
+                withAnimation {
+                    document.changeChosenState(emoji.id)
+                }
+            }
     }
 
     //MARK: - Gestures
@@ -139,7 +146,7 @@ struct EmojiArtDocumentView: View {
     }
     
     
-    //MARK: - Helper
+    //MARK: - Helper funcs
     
     private func drop(_ sturldatas: [Sturldata], at location: CGPoint, in geometry: GeometryProxy) -> Bool {
         for sturldata in sturldatas {
