@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import Foundation
 
 struct EmojiArtDocumentView: View {
     typealias Emoji = EmojiArt.Emoji
@@ -44,18 +45,43 @@ struct EmojiArtDocumentView: View {
     private func documentContents(in geometry: GeometryProxy) -> some View {
         AsyncImage(url: document.background)
             .position(Emoji.Position.zero.in(geometry))
+            .onTapGesture {
+                withAnimation {
+                    document.unselectAll()
+                }
+            }
+        
         ForEach(document.emojis) { emoji in
-            Text(emoji.string)
-                .font(emoji.font)
-                .position(emoji.position.in(geometry))
+                Text(emoji.string)
+                    .font(emoji.font)
+                    .border(emoji.isChosen ? .black : .clear)
+                    .position(positionForEmoji(emoji, in: geometry))
+                    .onTapGesture {
+                        withAnimation {
+                            document.changeChosenState(emoji.id)
+                        }
+                    }
+                    .gesture(emoji.isChosen ? selectedEmojiPanGesture.simultaneously(with: selectedEmojiPinchGesture) : nil)
+
         }
+    
     }
 
-    @State private var zoom: CGFloat = 1
-    @State private var pan: CGOffset = .zero
+    //MARK: - Gestures
     
+    @State private var zoom: CGFloat = 1
     @GestureState private var gestureZoom: CGFloat = 1
+    
+    @State private var pan: CGOffset = .zero
     @GestureState private var gesturePan: CGOffset = .zero
+    
+    @State private var selectedEmojisPan: CGOffset = .zero
+    @GestureState private var selectedEmojisPanOffset: CGOffset = .zero
+    
+    @State private var selectedEmojisZoom: CGFloat = 1
+    @GestureState private var selectedEmojisGestureZoom: CGFloat = 1
+    
+    // MARK: - Document Getsures
     
     private var zoomGesture: some Gesture {
         MagnificationGesture()
@@ -76,6 +102,44 @@ struct EmojiArtDocumentView: View {
                 pan += endingDragGestureValue.translation
             }
     }
+    
+    //MARK: - Emojis Gestures
+    
+    private var selectedEmojiPanGesture: some Gesture {
+            DragGesture(minimumDistance: 1)
+                .updating($selectedEmojisPanOffset) { inMotionDragGestureValue, selectedEmojiGesturePan, _ in
+                    if document.hasChosenEmojis {
+                        selectedEmojiGesturePan = inMotionDragGestureValue.translation
+                    }
+                }
+                .onEnded { value in
+                    if document.hasChosenEmojis {
+                        let offset = CGSize(
+                            width: value.translation.width,
+                            height: value.translation.height
+                        )
+                        document.moveSelectedEmojis(by: offset)
+                    }
+                }
+        }
+    
+    private var selectedEmojiPinchGesture: some Gesture { //FIXME: need to animate scale while gesture in motion
+        MagnificationGesture()
+            .updating($selectedEmojisGestureZoom) { inMotionScaleValue, selectedEmojiZoom, _ in
+                if document.hasChosenEmojis {
+                    selectedEmojiZoom = inMotionScaleValue
+                }
+            }
+            .onEnded { endingPinchScale in
+                if document.hasChosenEmojis {
+                    document.scaleSelectedEmojis(by: endingPinchScale)
+                    selectedEmojisZoom *= endingPinchScale
+                }
+            }
+    }
+    
+    
+    //MARK: - Helper
     
     private func drop(_ sturldatas: [Sturldata], at location: CGPoint, in geometry: GeometryProxy) -> Bool {
         for sturldata in sturldatas {
@@ -104,6 +168,22 @@ struct EmojiArtDocumentView: View {
             y: Int(-(location.y - center.y - pan.height) / zoom)
         )
     }
+    
+    private func positionForEmoji(_ emoji: Emoji, in geometry: GeometryProxy) -> CGPoint {
+        let basePosition = emoji.position.in(geometry)
+        
+        if emoji.isChosen {
+            let offset = CGPoint(x: (selectedEmojisPan.width + selectedEmojisPanOffset.width),
+                                 y: (selectedEmojisPan.height + selectedEmojisPanOffset.height))
+            
+            return CGPoint(
+                x: basePosition.x + offset.x,
+                y: basePosition.y + offset.y
+            )
+        }
+        
+        return basePosition
+    }
 }
 
 struct EmojiArtDocumentView_Previews: PreviewProvider {
@@ -112,3 +192,4 @@ struct EmojiArtDocumentView_Previews: PreviewProvider {
             .environmentObject(PaletteStore(named: "Preview"))
     }
 }
+

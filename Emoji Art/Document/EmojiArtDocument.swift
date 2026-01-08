@@ -14,8 +14,8 @@ class EmojiArtDocument: ObservableObject {
     @Published private var emojiArt = EmojiArt()
     
     init() {
-//        emojiArt.addEmoji("🚲", at: .init(x: -200, y: -150), size: 200)
-//        emojiArt.addEmoji("🔥", at: .init(x: 250, y: 100), size: 80)
+        emojiArt.addEmoji("🚲", at: .init(x: -200, y: -150), size: 200)
+        emojiArt.addEmoji("🔥", at: .init(x: 250, y: 100), size: 80)
     }
     
     var emojis: [Emoji] {
@@ -26,14 +26,38 @@ class EmojiArtDocument: ObservableObject {
         emojiArt.background
     }
     
-    // MARK: - Intent(s)
+    var hasChosenEmojis: Bool {
+        emojis.contains(where: { $0.isChosen })
+    }
     
+    // MARK: - Intent(s)
+
     func setBackground(_ url: URL?) {
         emojiArt.background = url
     }
     
     func addEmoji(_ emoji: String, at position: Emoji.Position, size: CGFloat) {
         emojiArt.addEmoji(emoji, at: position, size: Int(size))
+    }
+    
+    func moveSelectedEmojis(by offset: CGOffset) {
+        for index in emojis.indices where emojis[index].isChosen {
+            move(emojis[index], by: offset)
+        }
+    }
+    
+    func scaleSelectedEmojis(by scale: CGFloat) {
+        for index in emojis.indices where emojis[index].isChosen {
+            resize(emojis[index], by: scale)
+        }
+    }
+    
+    func unselectAll() {
+        emojiArt.unselectAll()
+    }
+    
+    func changeChosenState(_ emojiID: Emoji.ID) {
+        emojiArt.changeChosenState(emojiID)
     }
     
     func move(_ emoji: Emoji, by offset: CGOffset) {
@@ -43,7 +67,7 @@ class EmojiArtDocument: ObservableObject {
             y: existingPosition.y - Int(offset.height)
         )
     }
-    
+
     func move(emojiWithId id: Emoji.ID, by offset: CGOffset) {
         if let emoji = emojiArt[id] {
             move(emoji, by: offset)

@@ -24,6 +24,18 @@ struct EmojiArt {
         ))
     }
     
+    mutating func unselectAll() {
+        for index in emojis.indices {
+            emojis[index].isChosen = false
+        }
+    }
+    
+    mutating func changeChosenState(_ emojiID: Emoji.ID) {
+        if let index = index(of: emojiID) {
+            emojis[index].isChosen.toggle()
+        }
+    }
+    
     subscript(_ emojiId: Emoji.ID) -> Emoji? {
         if let index = index(of: emojiId) {
             return emojis[index]
@@ -55,6 +67,7 @@ struct EmojiArt {
         let string: String
         var position: Position
         var size: Int
+        var isChosen = false
         var id: Int
         
         struct Position {
