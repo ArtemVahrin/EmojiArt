@@ -14,14 +14,17 @@ struct EmojiArtDocumentView: View {
     
     @ObservedObject var document: EmojiArtDocument
     
+    @State var showingDeleteConfirmation = false
+    @State var isDeleting = false
+    
     private let paletteEmojiSize: CGFloat = 40
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
-                Button(role: .destructive) {
-                    deleteSelectedEmojis()
+                Button() {
+                    showingDeleteConfirmation = true
                 } label: {
                     VStack {
                         Image(systemName: "trash")
@@ -33,7 +36,17 @@ struct EmojiArtDocumentView: View {
                 }
                 .disabled(!document.hasChosenEmojis)
                 .padding()
-                .transition(.opacity.combined(with: .scale))
+                
+                .confirmationDialog(
+                    "Delete \(document.emojis.filter({ $0.isChosen }).count) selected emoji(s)?",
+                    isPresented: $showingDeleteConfirmation,
+                    titleVisibility: .visible
+                ) {
+                    Button("Delete", role: .destructive) {
+                        deleteSelectedEmojis()
+                    }
+                    Button("Cancel", role: .cancel) { }
+                }
             }
             
             documentBody
@@ -46,8 +59,12 @@ struct EmojiArtDocumentView: View {
     }
     
     private func deleteSelectedEmojis() {
-        withAnimation {
+        withAnimation(.easeOut(duration: 0.2)) {
+            isDeleting = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
             document.deleteChosenEmoji()
+            isDeleting = false
         }
     }
     
@@ -100,24 +117,12 @@ struct EmojiArtDocumentView: View {
                 .font(.system(size: fontSize))
                 .border(emoji.isChosen ? .black : .clear)
                 .position(positionForEmoji(emoji, in: geometry))
+                .opacity(isDeleting && emoji.isChosen ? 0 : 1)
                 .onTapGesture {
                     withAnimation {
                         document.changeChosenState(emoji.id)
                     }
                 }
-            
-//            if emoji.isChosen {
-//                Image(systemName: "minus.circle")
-//                    .padding()
-//                    .foregroundStyle(.white)
-//                    .background(.red)
-//                    .clipShape(.circle)
-//                    .offset(<#T##offset: CGSize##CGSize#>)
-//                    .onTapGesture {
-//                        document.deleteEmoji(emoji.id)
-//                    }
-//                
-//            }
                 
         }
     }
