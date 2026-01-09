@@ -11,19 +11,29 @@ import SwiftUI
 class PaletteStore: ObservableObject {
     let name: String
     
-    @Published var palettes: [Palette] {
-        didSet {
-            if palettes.isEmpty, !oldValue.isEmpty {
-                palettes = oldValue
+    private var myUserDefaultKey: String {
+        "PaletteStore" + name
+    }
+    
+    var palettes: [Palette] {
+        get {
+            UserDefaults.standard.palettes(forKey: myUserDefaultKey)
+        }
+        set {
+            if !newValue.isEmpty {
+                UserDefaults.standard.set(newValue, forKey: myUserDefaultKey)
+                objectWillChange.send()
             }
         }
     }
     
     init(named name: String) {
         self.name = name
-        palettes = Palette.builtins
         if palettes.isEmpty {
-            palettes = [Palette(name: "Warning", emojis: "⚠️")]
+            palettes = Palette.builtins
+            if palettes.isEmpty {
+                palettes = [Palette(name: "Warning", emojis: "⚠️")]
+            }
         }
     }
     
@@ -43,11 +53,6 @@ class PaletteStore: ObservableObject {
     }
     
     // MARK: - Adding Palettes
-    
-    // these functions are the recommended way to add Palettes to the PaletteStore
-    // since they try to avoid duplication of Identifiable-ly identical Palettes
-    // by first removing/replacing any Palette with the same id that is already in palettes
-    // it does not "remedy" existing duplication, it just does not "cause" new duplication
     
     func insert(_ palette: Palette, at insertionIndex: Int? = nil) { // "at" default is cursorIndex
         let insertionIndex = boundsCheckedPaletteIndex(insertionIndex ?? cursorIndex)
@@ -78,5 +83,20 @@ class PaletteStore: ObservableObject {
     
     func append(name: String, emojis: String) {
         append(Palette(name: name, emojis: emojis))
+    }
+}
+
+extension UserDefaults {
+    func palettes(forKey key: String) -> [Palette] {
+        if let jsonData = data(forKey: key), let decodedPalettes = try? JSONDecoder().decode([Palette].self, from: jsonData) {
+            return decodedPalettes
+        } else {
+            return []
+        }
+    }
+    
+    func set(_ palettes: [Palette], forKey key: String) {
+        let encodedData = try? JSONEncoder().encode(palettes)
+        set(encodedData, forKey: key)
     }
 }

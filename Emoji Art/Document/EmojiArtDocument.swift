@@ -11,11 +11,16 @@ import SwiftUI
 class EmojiArtDocument: ObservableObject {
     typealias Emoji = EmojiArt.Emoji
     
-    @Published private var emojiArt = EmojiArt()
+    @Published private var emojiArt = EmojiArt() {
+        didSet {
+            autosave()
+        }
+    }
     
     init() {
-        emojiArt.addEmoji("🚲", at: .init(x: -200, y: -150), size: 200)
-        emojiArt.addEmoji("🔥", at: .init(x: 250, y: 100), size: 80)
+        if let data = try? Data(contentsOf: autosaveURL), let autosavedEmojiArt = try? EmojiArt(json: data) {
+            emojiArt = autosavedEmojiArt
+        }
     }
     
     var emojis: [Emoji] {
@@ -38,6 +43,10 @@ class EmojiArtDocument: ObservableObject {
     
     func addEmoji(_ emoji: String, at position: Emoji.Position, size: CGFloat) {
         emojiArt.addEmoji(emoji, at: position, size: Int(size))
+    }
+    
+    func deleteChosenEmoji() {
+        emojiArt.deleteChosenEmoji()
     }
     
     func moveSelectedEmojis(by offset: CGOffset) {
@@ -83,7 +92,27 @@ class EmojiArtDocument: ObservableObject {
             resize(emoji, by: scale)
         }
     }
+    
+    //MARK: - Saving
+
+    private var autosaveURL = URL.documentsDirectory.appendingPathComponent("Autosaved.emojiart")
+
+    private func autosave() {
+        save(to: autosaveURL)
+        print("autosaved: \(autosaveURL)")
+    }
+
+    private func save(to url: URL) {
+        do {
+            let data = try emojiArt.json()
+            try data.write(to: url)
+        } catch let error {
+            print("EmojiArt SavingError : \(error.localizedDescription)")
+        }
+    }
+    
 }
+
 
 //MARK: - Extensions
 extension EmojiArt.Emoji {

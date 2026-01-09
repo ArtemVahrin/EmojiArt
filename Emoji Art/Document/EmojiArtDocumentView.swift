@@ -18,11 +18,36 @@ struct EmojiArtDocumentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            HStack {
+                Spacer()
+                Button(role: .destructive) {
+                    deleteSelectedEmojis()
+                } label: {
+                    VStack {
+                        Image(systemName: "trash")
+                        Text("Delete")
+                    }
+                    .padding()
+                    .foregroundStyle(.white)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(document.hasChosenEmojis ? .red : .gray))
+                }
+                .disabled(!document.hasChosenEmojis)
+                .padding()
+                .transition(.opacity.combined(with: .scale))
+            }
+            
             documentBody
+            
             PaletteChooser()
                 .font(.system(size: paletteEmojiSize))
                 .padding(.horizontal)
                 .scrollIndicators(.hidden)
+        }
+    }
+    
+    private func deleteSelectedEmojis() {
+        withAnimation {
+            document.deleteChosenEmoji()
         }
     }
     
@@ -43,9 +68,17 @@ struct EmojiArtDocumentView: View {
     
     @ViewBuilder
     private func documentContents(in geometry: GeometryProxy) -> some View {
-        
-        
-        AsyncImage(url: document.background)
+        AsyncImage(url: document.background) { phase in
+            if let image = phase.image {
+                image
+            } else if let url = document.background {
+                if phase.error != nil {
+                    Text("\(url)")
+                } else {
+                    ProgressView()
+                }
+            }
+        }
             .position(Emoji.Position.zero.in(geometry))
             .onTapGesture {
                 withAnimation {
@@ -56,22 +89,37 @@ struct EmojiArtDocumentView: View {
         ForEach(document.emojis) { emoji in
                 emojiView(emoji, in: geometry)
                     .gesture(emoji.isChosen ? selectedEmojiPanGesture.simultaneously(with: selectedEmojiPinchGesture) : nil)
-
         }
     }
     
     private func emojiView(_ emoji: Emoji, in geometry: GeometryProxy) -> some View {
-        let fontSize = CGFloat(emoji.size) * zoom * (emoji.isChosen ? selectedEmojisGestureZoom : 1)
+        let fontSize = CGFloat(emoji.size) * (emoji.isChosen ? selectedEmojisGestureZoom : 1)
         
-        return Text(emoji.string)
-            .font(.system(size: fontSize))
-            .border(emoji.isChosen ? .black : .clear)
-            .position(positionForEmoji(emoji, in: geometry))
-            .onTapGesture {
-                withAnimation {
-                    document.changeChosenState(emoji.id)
+        return Group {
+            Text(emoji.string)
+                .font(.system(size: fontSize))
+                .border(emoji.isChosen ? .black : .clear)
+                .position(positionForEmoji(emoji, in: geometry))
+                .onTapGesture {
+                    withAnimation {
+                        document.changeChosenState(emoji.id)
+                    }
                 }
-            }
+            
+//            if emoji.isChosen {
+//                Image(systemName: "minus.circle")
+//                    .padding()
+//                    .foregroundStyle(.white)
+//                    .background(.red)
+//                    .clipShape(.circle)
+//                    .offset(<#T##offset: CGSize##CGSize#>)
+//                    .onTapGesture {
+//                        document.deleteEmoji(emoji.id)
+//                    }
+//                
+//            }
+                
+        }
     }
 
     //MARK: - Gestures
